@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Happy Stickers — 1000 Packs</title>
+  <meta name="description" content="1000 auto-generated sticker packs — 10 stickers per pack. Buy via WhatsApp.">
+  <style>
+    :root{
+      --bg:#fff; --text:#0b1220; --muted:#4b5563;
+      --brand:#ff7ab6; --brand2:#7adfff; --card:#fff; --alt:#f7fafc;
+      --ring: rgba(255,122,182,.28);
+      --gap:12px;
+    }
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial; margin:0; background:var(--bg); color:var(--text); line-height:1.4;}
+    .wrap{max-width:1100px;margin:0 auto;padding:18px;}
+    header{display:flex;align-items:center;justify-content:space-between;padding:12px 0}
+    .brand{font-weight:800; font-size:1.1rem}
+    .controls{display:flex;gap:8px;align-items:center}
+    input[type="search"]{padding:8px 10px;border-radius:8px;border:1px solid #e6eef6; width:220px}
+    select{padding:8px;border-radius:8px;border:1px solid #e6eef6}
+    button.btn{background:linear-gradient(135deg,var(--brand),var(--brand2));border:none;padding:8px 12px;border-radius:8px;color:#071023;font-weight:700;cursor:pointer}
+    .stats{color:var(--muted);font-size:.95rem;margin-top:6px}
+
+    main{margin-top:18px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--gap)}
+    .card{background:var(--card);border-radius:10px;padding:12px;border:1px solid rgba(11,17,34,.06);display:flex;flex-direction:column;min-height:180px}
+    .preview{height:100px;border-radius:8px;background:linear-gradient(180deg,#fff,#f3f6fb);display:flex;align-items:center;justify-content:center;margin-bottom:10px;border:1px dashed rgba(11,17,34,.06);font-weight:700;color:var(--muted)}
+    .title{font-weight:700;margin:0 0 6px;font-size:0.95rem}
+    .meta{font-size:.9rem;color:var(--muted);margin-bottom:auto}
+    .price{font-weight:800;margin-top:10px}
+    .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+    .btn.ghost{background:transparent;border:1px solid rgba(11,17,34,.08);padding:8px 10px;border-radius:8px;cursor:pointer}
+
+    footer{margin-top:18px;padding:12px 0;border-top:1px solid rgba(11,17,34,.06);display:flex;justify-content:space-between;align-items:center;font-size:.95rem;color:var(--muted)}
+    .pager{display:flex;gap:6px;align-items:center}
+    .pager button{padding:6px 8px;border-radius:6px;border:1px solid rgba(11,17,34,.06);background:#fff;cursor:pointer}
+    .small{font-size:.85rem;color:var(--muted)}
+    @media (max-width:640px){ .controls{flex-direction:column;align-items:stretch} input[type="search"]{width:100%} header{gap:8px;flex-direction:column;align-items:flex-start} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="brand">🎉 Happy Stickers — 1000 Packs (10 pcs/pack)</div>
+        <div class="stats" id="stats">Loading...</div>
+      </div>
+      <div class="controls">
+        <input id="q" type="search" placeholder="Search pack name or number">
+        <select id="cat">
+          <option value="all">All categories</option>
+        </select>
+        <select id="sort">
+          <option value="id">Sort: Pack #</option>
+          <option value="price-asc">Price ↑</option>
+          <option value="price-desc">Price ↓</option>
+        </select>
+        <button class="btn" id="reset">Reset</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="catalog">
+        <div class="grid" id="grid"></div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="small">
+        Contact: <strong>+628170260313</strong> • Email: <strong>prajeshraj.games@gmail.com</strong>
+      </div>
+      <div class="pager" id="pager"></div>
+    </footer>
+  </div>
+
+<script>
+/* SETTINGS - DO NOT CHANGE VARIABLE NAMES (except values) */
+const SETTINGS = {
+  whatsapp: "+628170260313",           // your WA (used for buy button)
+  email: "prajeshraj.games@gmail.com", // your contact email
+  packsTotal: 1000,                    // total packs to generate
+  perPackPieces: 10,                   // stickers per pack
+  categories: [                        // five categories, each will get equal share
+    { id: "cute",    name: "Cute & Aesthetic" },
+    { id: "meme",    name: "Funny & Meme" },
+    { id: "gaming",  name: "Gaming & Tech" },
+    { id: "anime",   name: "Anime & Cartoons" },
+    { id: "premium", name: "Premium & Mixed" }
+  ],
+  priceMin: 10000,  // Rp 10.000
+  priceMax: 40000,  // Rp 40.000
+  perPage: 50       // how many packs to show per page
+};
+
+/* UTILS */
+function fmtRp(n){
+  // format integer like 10000 -> "Rp10.000"
+  return "Rp" + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+
+/* GENERATE PACK LIST (no heavy HTML - create data and render pages) */
+function generatePacks(){
+  const total = SETTINGS.packsTotal;
+  const cats = SETTINGS.categories;
+  const packsPerCatBase = Math.floor(total / cats.length);
+  let packs = [];
+  let id = 1;
+  for(let c=0;c<cats.length;c++){
+    // distribute remainder among first categories if not divisible
+    let count = packsPerCatBase + (c < (total % cats.length) ? 1 : 0);
+    for(let i=0;i<count;i++){
+      // price: spread linearly across all packs with slight random jitter
+      const t = (id - 1) / (total - 1 || 1); // 0..1
+      const price = Math.round(SETTINGS.priceMin + t * (SETTINGS.priceMax - SETTINGS.priceMin));
+      packs.push({
+        id: id,
+        code: `${cats[c].id.toUpperCase().slice(0,4)}-${String(i+1).padStart(3,"0")}`,
+        name: `${cats[c].name} Pack #${String(id).padStart(3,"0")}`,
+        category: cats[c].id,
+        categoryName: cats[c].name,
+        pieces: SETTINGS.perPackPieces,
+        price: price
+      });
+      id++;
+    }
+  }
+  return packs;
+}
+
+/* RENDERING (with paging) */
+const packs = generatePacks();
+const grid = document.getElementById("grid");
+const qInput = document.getElementById("q");
+const catSelect = document.getElementById("cat");
+const sortSelect = document.getElementById("sort");
+const pagerEl = document.getElementById("pager");
+const statsEl = document.getElementById("stats");
+const resetBtn = document.getElementById("reset");
+
+// fill category select
+(function fillCats(){
+  const allOpt = document.createElement("option");
+  allOpt.value = "all";
+  allOpt.textContent = "All categories";
+  // already present; but we'll clear and re-add to ensure order with categories
+  catSelect.innerHTML = "";
+  catSelect.appendChild(allOpt);
+  SETTINGS.categories.forEach(c=>{
+    const opt = document.createElement("option");
+    opt.value = c.id;
+    opt.textContent = c.name;
+    catSelect.appendChild(opt);
+  });
+})();
+
+let state = {
+  page: 1,
+  perPage: SETTINGS.perPage,
+  query: "",
+  category: "all",
+  sort: "id"
+};
+
+function applyFiltersSort(list){
+  let out = list.slice();
+  // search
+  const q = state.query.trim().toLowerCase();
+  if(q){
+    out = out.filter(p => p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q) );
+  }
+  // category
+  if(state.category !== "all"){
+    out = out.filter(p => p.category === state.category);
+  }
+  // sort
+  if(state.sort === "id") out.sort((a,b)=>a.id-b.id);
+  else if(state.sort === "price-asc") out.sort((a,b)=>a.price-b.price || a.id-b.id);
+  else if(state.sort === "price-desc") out.sort((a,b)=>b.price-a.price || a.id-b.id);
+  return out;
+}
+
+function renderPage(){
+  const filtered = applyFiltersSort(packs);
+  const total = filtered.length;
+  const pages = Math.max(1, Math.ceil(total / state.perPage));
+  state.page = clamp(state.page, 1, pages);
+
+  const start = (state.page - 1) * state.perPage;
+  const pageItems = filtered.slice(start, start + state.perPage);
+
+  // stats
+  statsEl.textContent = `${packs.length} packs total • Showing ${start + 1}–${Math.min(start + pageItems.length, total)} of ${total} results`;
+
+  // render grid
+  grid.innerHTML = "";
+  const waBase = "https://wa.me/" + SETTINGS.whatsapp.replace(/\D/g,'') + "?text=";
+  pageItems.forEach(p=>{
+    const card = document.createElement("article");
+    card.className = "card";
+    // preview (simple placeholder)
+    const preview = document.createElement("div");
+    preview.className = "preview";
+    preview.innerHTML = `<div style="text-align:center">
+      <div style="font-weight:800">${p.name.split(" Pack")[0]}</div>
+      <div style="font-size:.85rem;color:var(--muted)">#${String(p.id).padStart(3,"0")}</div>
+    </div>`;
+    card.appendChild(preview);
+
+    const title = document.createElement("h3");
+    title.className = "title";
+    title.textContent = p.name;
+    card.appendChild(title);
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.innerHTML = `${p.pieces} stickers inside • Category: <strong>${p.categoryName}</strong>`;
+    card.appendChild(meta);
+
+    const price = document.createElement("div");
+    price.className = "price";
+    price.textContent = fmtRp(p.price);
+    card.appendChild(price);
+
+    const row = document.createElement("div");
+    row.className = "row";
+    const buyD = document.createElement("button");
+    buyD.className = "btn";
+    buyD.textContent = "Buy (Digital)";
+    buyD.onclick = ()=> {
+      const msg = encodeURIComponent(`Hi! I want to buy ${p.name} (${p.code}) — Digital. Price: ${fmtRp(p.price)}. Qty: 1`);
+      window.open(waBase + msg, "_blank");
+    };
+    const buyP = document.createElement("button");
+    buyP.className = "btn ghost";
+    buyP.textContent = "Buy (Printed)";
+    buyP.onclick = ()=> {
+      const msg = encodeURIComponent(`Hi! I want to buy ${p.name} (${p.code}) — Printed. Price: ${fmtRp(p.price)}. Qty: 1. Please tell shipping info.`);
+      window.open(waBase + msg, "_blank");
+    };
+
+    row.appendChild(buyD);
+    row.appendChild(buyP);
+    card.appendChild(row);
+
+    grid.appendChild(card);
+  });
+
+  // pager
+  pagerEl.innerHTML = "";
+  const createBtn = (txt, cb, disabled=false) => {
+    const b = document.createElement("button");
+    b.textContent = txt;
+    b.disabled = disabled;
+    b.onclick = cb;
+    return b;
+  };
+  pagerEl.appendChild(createBtn("First", ()=>{ state.page = 1; renderPage(); }, state.page===1));
+  pagerEl.appendChild(createBtn("Prev", ()=>{ state.page--; renderPage(); }, state.page===1));
+  // show current page + total
+  const info = document.createElement("div");
+  info.textContent = `Page ${state.page} / ${pages}`;
+  info.style.padding = "6px 10px";
+  pagerEl.appendChild(info);
+  pagerEl.appendChild(createBtn("Next", ()=>{ state.page++; renderPage(); }, state.page===pages));
+  pagerEl.appendChild(createBtn("Last", ()=>{ state.page = pages; renderPage(); }, state.page===pages));
+}
+
+// event handlers
+qInput.addEventListener("input", (e)=>{
+  state.query = e.target.value;
+  state.page = 1;
+  renderPage();
+});
+catSelect.addEventListener("change", (e)=>{
+  state.category = e.target.value;
+  state.page = 1;
+  renderPage();
+});
+sortSelect.addEventListener("change", (e)=>{
+  state.sort = e.target.value;
+  state.page = 1;
+  renderPage();
+});
+resetBtn.addEventListener("click", ()=>{
+  state = { page:1, perPage:SETTINGS.perPage, query:"", category:"all", sort:"id" };
+  qInput.value = "";
+  catSelect.value = "all";
+  sortSelect.value = "id";
+  renderPage();
+});
+
+// initial render
+renderPage();
+
+</script>
+</body>
+</html>
